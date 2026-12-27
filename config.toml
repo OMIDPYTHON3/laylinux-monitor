@@ -1,0 +1,15 @@
+# AMO Monitor configuration — copy to /etc/amo-monitor/config.toml
+# Command-line arguments override these values.
+
+# Collection interval for the daemon's shared cache (milliseconds)
+interval_ms = 1000
+
+# Unix IPC socket path
+socket_path = "/run/amo-monitor/monitor.sock"
+
+# Optional HTTP API (only started with --web-on)
+http_host = "127.0.0.1"
+http_port = 8765
+
+# Host used for network ping / latency / packet-loss metrics
+ping_host = "1.1.1.1"

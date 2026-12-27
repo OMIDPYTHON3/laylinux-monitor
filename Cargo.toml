@@ -1,0 +1,23 @@
+[package]
+name = "amo-monitor"
+version = "0.3.0"
+edition = "2021"
+description = "AMO Monitor backend — hardware detection engine library + REST/SSE API for other applications"
+license = "MIT"
+
+[lib]
+name = "amo_backend"
+path = "src/lib.rs"
+
+[[bin]]
+name = "amo-monitor"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

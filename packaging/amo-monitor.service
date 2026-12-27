@@ -1,0 +1,22 @@
+[Unit]
+Description=AMO Monitor hardware monitoring engine
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/amo/bin/amo-monitor --daemon --config /etc/amo-monitor/config.toml
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=amo-monitor
+RuntimeDirectoryMode=0755
+# Least privilege: no root needed for procfs/sysfs monitoring.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

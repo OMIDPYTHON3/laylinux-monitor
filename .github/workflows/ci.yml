@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: CLI smoke test
+        run: |
+          ./target/release/amo-monitor --version
+          ./target/release/amo-monitor --all --json > /dev/null
+          ./target/release/amo-monitor --cpu-temp --json
+          ./target/release/amo-monitor --sensors --json > /dev/null
+      - name: IPC + HTTP smoke test
+        run: |
+          ./target/release/amo-monitor --daemon --socket /tmp/amo.sock --web-on --port 8765 &
+          sleep 2
+          python3 -c "
+          import sys; sys.path.insert(0, 'python')
+          from amo_monitor import AmoMonitor
+          m = AmoMonitor(socket_path='/tmp/amo.sock')
+          print('cpu.usage =', m.cpu.usage)
+          print('sensors =', len(m.sensors()))
+          "
+          curl -sf http://127.0.0.1:8765/api/v1/health
+          curl -sf http://127.0.0.1:8765/api/v1/cpu/usage
+      - name: Python SDK tests
+        run: python3 python/tests/test_sdk.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amo-monitor-linux-${{ matrix.arch }}
+          path: target/release/amo-monitor
