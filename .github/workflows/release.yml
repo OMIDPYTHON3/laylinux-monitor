@@ -1,0 +1,55 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: Package
+        run: |
+          cp target/release/amo-monitor amo-monitor-linux-${{ matrix.arch }}
+          ROOT=$(mktemp -d)
+          mkdir -p $ROOT/DEBIAN $ROOT/opt/amo/bin $ROOT/etc/amo-monitor $ROOT/lib/systemd/system
+          install -m755 target/release/amo-monitor $ROOT/opt/amo/bin/amo-monitor
+          install -m644 config.toml $ROOT/etc/amo-monitor/config.toml
+          install -m644 packaging/amo-monitor.service $ROOT/lib/systemd/system/amo-monitor.service
+          printf 'Package: amo-monitor\nVersion: %s\nSection: utils\nPriority: optional\nArchitecture: %s\nMaintainer: AMO Monitor contributors\nDescription: Linux hardware monitoring engine (CLI, Unix IPC, optional HTTP API, Python SDK)\n' "${GITHUB_REF_NAME#v}" "${{ matrix.arch }}" > $ROOT/DEBIAN/control
+          find $ROOT -type d -exec chmod 755 {} +
+          dpkg-deb --build $ROOT amo-monitor_${{ matrix.arch }}.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.arch }}
+          path: |
+            amo-monitor-linux-${{ matrix.arch }}
+            amo-monitor_${{ matrix.arch }}.deb
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: sha256sum amo-monitor-linux-amd64 amo-monitor-linux-arm64 amo-monitor_amd64.deb amo-monitor_arm64.deb > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            amo-monitor-linux-amd64
+            amo-monitor-linux-arm64
+            amo-monitor_amd64.deb
+            amo-monitor_arm64.deb
+            SHA256SUMS
